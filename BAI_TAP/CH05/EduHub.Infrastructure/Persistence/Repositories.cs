@@ -19,11 +19,19 @@ public class AccountRepository(UserManager<AppUser> users) : IAccountRepository
     public async Task<RegisterResult> CreateMemberAsync(
         string email, string displayName, string password, CancellationToken ct = default)
     {
-        // TODO 3.1: tạo AppUser (UserName = Email = email chuẩn hoá chữ thường, DisplayName)
-        // TODO 3.2: users.CreateAsync(user, password) — Identity kiểm tra độ mạnh mật khẩu + trùng email,
-        //           và gọi hasher Argon2id để băm. Thất bại => RegisterResult(null, danh sách lỗi)
-        // TODO 3.3: users.AddToRoleAsync(user, Roles.Member); trả RegisterResult(account, [])
-        throw new NotImplementedException();
+        var user = new AppUser
+        {
+            UserName = email.Trim().ToLowerInvariant(),
+            Email = email.Trim().ToLowerInvariant(),
+            DisplayName = displayName.Trim()
+        };
+        // Identity kiểm tra độ mạnh mật khẩu + trùng email, rồi gọi hasher Argon2id để băm
+        var created = await users.CreateAsync(user, password);
+        if (!created.Succeeded)
+            return new RegisterResult(null, created.Errors.Select(e => e.Description).ToList());
+
+        await users.AddToRoleAsync(user, Roles.Member);
+        return new RegisterResult(await ToAccountAsync(user), []);
     }
 
     private async Task<Account?> ToAccountAsync(AppUser? user)
